@@ -7,6 +7,7 @@ import { decryptAadhaar, decryptText } from "@/lib/aadhaarCrypto";
 import { formatAadhaar } from "@/lib/aadhaar";
 import { getPayment } from "@/lib/payment";
 import { formatRupees } from "@/lib/partnerFee";
+import { recordReceipt, voidReceipts } from "@/lib/receipts";
 
 export async function getPartners() {
   await requireAdmin();
@@ -72,6 +73,9 @@ export async function activatePartner(id, note, amount) {
     })
     .eq("id", id);
   if (error) return { success: false, error: "Could not activate the partner." };
+  // This replaces any earlier payment of the partner, so its receipts are cancelled and a new one is made.
+  await voidReceipts(id);
+  await recordReceipt(id, paid, "joining", note);
   const db = createAdminClient();
   await db.rpc("sync_ranks", { p: id });
   // The partner who referred this one gets their share of the joining amount (once).
@@ -95,6 +99,7 @@ export async function deactivatePartner(id) {
     .update({ activated_at: null, activation_amount: null, activation_note: null, credit_amount: null, credit_paid_at: null })
     .eq("id", id);
   if (error) return { success: false, error: "Could not deactivate the partner." };
+  await voidReceipts(id);
   revalidatePath("/admin", "layout");
   return { success: true };
 }
@@ -147,6 +152,7 @@ export async function activatePartnerOnCredit(id, note, deposit) {
     return { success: false, error: "Could not put the joining amount on credit." };
   }
 
+  if (paidNow > 0) await recordReceipt(id, paidNow, "deposit", note);
   await db.rpc("sync_ranks", { p: id });
   revalidatePath("/admin", "layout");
   revalidatePath("/dashboard", "layout");
@@ -179,6 +185,7 @@ export async function receiveCreditPayment(id, amount, note) {
       note: (full ? "Joining amount paid" : "Part payment of the joining amount") + (text ? " · " + text : ""),
     });
     if (error) return { success: false, error: "Could not save the payment." };
+    await recordReceipt(id, pay, full ? "credit_final" : "credit_part", text);
     if (!full) {
       revalidatePath("/admin", "layout");
       revalidatePath("/dashboard", "layout");

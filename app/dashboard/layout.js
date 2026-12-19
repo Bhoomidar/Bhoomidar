@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import DashboardHeader from "@/components/dashboard/DashboardHeader";
 import DashboardSidebar from "@/components/dashboard/DashboardSidebar";
 import LiveStatus from "@/components/dashboard/LiveStatus";
+import AadhaarReminder from "@/components/dashboard/AadhaarReminder";
 import { getCurrentPartner, initials } from "@/lib/profile";
 
 export const metadata = { title: "My Dashboard | Bhoomidar" };
@@ -49,7 +50,10 @@ export default async function DashboardLayout({ children }) {
               pending={partner.pending}
               referralCode={partner.referralCode}
             />
-            <div className="w-full max-w-[1500px] px-5 pt-6 lg:px-8 lg:pt-8">{children}</div>
+            <div className="w-full max-w-[1500px] px-5 pt-6 lg:px-8 lg:pt-8">
+              <AadhaarReminder userId={partner.user.id} />
+              {children}
+            </div>
           </main>
         </div>
       )}

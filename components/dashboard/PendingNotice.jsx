@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { FaWhatsapp } from "react-icons/fa";
 import CopyField from "@/components/dashboard/CopyField";
+import PaymentProofUpload from "@/components/dashboard/PaymentProofUpload";
+import { getPaymentProofs } from "@/lib/paymentProof";
 import { getPayment } from "@/lib/payment";
 import { phoneHref } from "@/lib/siteContent";
 
@@ -28,8 +30,9 @@ const locked = [
 // Shown instead of the dashboard content until the admin activates the account.
 // How much to pay, where to pay and who to call all come from the admin
 // (Admin > Payment Details), so they can be changed at any time.
-export default async function PendingNotice({ name = "", email = "" }) {
+export default async function PendingNotice({ name = "", email = "", userId = "" }) {
   const pay = await getPayment();
+  const proofs = userId ? await getPaymentProofs(userId) : [];
   const { contact, bank } = pay;
 
   const steps = [
@@ -295,6 +298,12 @@ export default async function PendingNotice({ name = "", email = "" }) {
                   ? "This opens WhatsApp. Our team will check and activate you."
                   : "Tell our team once you have paid."}
               </p>
+              {userId && (
+                <div className="mt-5 rounded-2xl bg-black/15 p-4 ring-1 ring-white/15">
+                  <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-white/85">Proof of payment</p>
+                  <PaymentProofUpload userId={userId} proofs={proofs} dark />
+                </div>
+              )}
             </div>
           </div>
         </section>

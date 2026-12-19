@@ -183,7 +183,7 @@ export default async function DashboardOverview() {
       </div>
 
       {partner.pending ? (
-        <PendingNotice name={partner.name} email={partner.email} />
+        <PendingNotice name={partner.name} email={partner.email} userId={partner.user.id} />
       ) : (
         <>
           {/* Numbers */}

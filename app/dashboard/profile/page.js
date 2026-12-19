@@ -15,6 +15,7 @@ import {
   MapPin,
   Pencil,
   Phone,
+  Receipt,
   ShieldCheck,
   UserPlus,
   UserRound,
@@ -22,12 +23,18 @@ import {
 } from "lucide-react";
 import Reveal from "@/components/Reveal";
 import AvatarEditor from "@/components/dashboard/AvatarEditor";
+import AadhaarCardUpload from "@/components/dashboard/AadhaarCardUpload";
+import ReceiptList from "@/components/ReceiptList";
 import ProfileActions, { ProfileOpenButton } from "@/components/dashboard/ProfileActions";
 import { HeroCodeCard, ReferralStrip } from "@/components/dashboard/ReferralBits";
 import { getCurrentPartner, getNetwork, initials } from "@/lib/profile";
 import { referralLink } from "@/lib/referral";
 import { maskAadhaar } from "@/lib/aadhaar";
 import { getPayment } from "@/lib/payment";
+import PaymentProofUpload from "@/components/dashboard/PaymentProofUpload";
+import { getAadhaarDoc } from "@/lib/aadhaarDoc";
+import { getPaymentProofs } from "@/lib/paymentProof";
+import { getReceipts } from "@/lib/receipts";
 
 export const metadata = { title: "My Profile | Bhoomidar" };
 
@@ -38,9 +45,9 @@ const editBtn =
   "inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-ink/80 shadow-sm ring-1 ring-black/10 transition hover:text-copper hover:ring-copper";
 
 // One line of a details card: icon, label, value, and what you can do about it.
-function InfoRow({ icon: Icon, label, children, action }) {
+function InfoRow({ icon: Icon, label, children, action, id }) {
   return (
-    <li className="flex items-center gap-3.5 py-3.5 sm:gap-4">
+    <li id={id} className="flex scroll-mt-28 items-center gap-3.5 py-3.5 sm:gap-4">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-copper/10 text-copper">
         <Icon className="h-[18px] w-[18px]" />
       </span>
@@ -152,6 +159,14 @@ export default async function ProfilePage() {
   const partner = await getCurrentPartner();
   const { referrals } = await getNetwork(partner.user.id, partner.referredBy);
   const ACTIVATION_FEE_TEXT = (await getPayment()).amountText;
+  const [aadhaarDoc, proofs, receipts] = await Promise.all([
+    getAadhaarDoc(partner.user.id),
+    getPaymentProofs(partner.user.id),
+    getReceipts(partner.user.id, { name: partner.name, code: partner.referralCode, phone: partner.phone, email: partner.email }),
+  ]);
+  const cardUpdatedOn = aadhaarDoc?.updatedAt
+    ? new Date(aadhaarDoc.updatedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })
+    : "";
 
   const status = !partner.active
     ? { text: "Inactive", dot: "bg-rose-500", pill: "bg-rose-50 text-rose-700 ring-rose-200" }
@@ -370,6 +385,9 @@ export default async function ProfilePage() {
                   )}
                 </span>
               </InfoRow>
+              <InfoRow id="aadhaar-card" icon={IdCard} label="Aadhaar card copy">
+                <AadhaarCardUpload userId={partner.user.id} uploaded={!!aadhaarDoc} updatedOn={cardUpdatedOn} />
+              </InfoRow>
             </ul>
             <p className="mt-3 flex items-start gap-2.5 rounded-xl bg-[#fbf7f0] px-3.5 py-3 text-xs text-ink/55 ring-1 ring-black/5">
               <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-copper" />
@@ -479,6 +497,18 @@ export default async function ProfilePage() {
               here.{partner.bank.updatedOn && ` Last saved on ${partner.bank.updatedOn}.`}
             </span>
           </p>
+        </section>
+      </Reveal>
+
+      {/* Payment receipts */}
+      <Reveal>
+        <section className={card}>
+          <SectionHeader icon={Receipt} title="Payment receipts" note="A receipt for every payment you made. Download it as a PDF." />
+          <ReceiptList receipts={receipts} empty="Your receipts appear here after your payment is received." />
+          <div className="mt-6 rounded-2xl bg-[#fbf7f0] p-4 ring-1 ring-black/5">
+            <p className="mb-3 text-sm font-bold text-ink">Paid something? Upload the proof</p>
+            <PaymentProofUpload userId={partner.user.id} proofs={proofs} />
+          </div>
         </section>
       </Reveal>
 

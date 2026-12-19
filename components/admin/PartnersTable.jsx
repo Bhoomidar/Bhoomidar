@@ -10,6 +10,7 @@ import {
   MoreVertical,
   Power,
   PowerOff,
+  Receipt,
   RotateCcw,
   Search,
   Table,
@@ -93,7 +94,7 @@ function CodeChip({ p }) {
   );
 }
 
-export default function PartnersTable({ partners, fee }) {
+export default function PartnersTable({ partners, fee, proofIds = [] }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
@@ -122,6 +123,7 @@ export default function PartnersTable({ partners, fee }) {
   const [menu, setMenu] = useState(null);
 
   // Who referred whom, worked out from the list itself.
+  const hasProof = useMemo(() => new Set(proofIds), [proofIds]);
   const byId = useMemo(() => new Map(partners.map((p) => [p.id, p])), [partners]);
   const referralCounts = useMemo(() => {
     const counts = {};
@@ -216,6 +218,15 @@ export default function PartnersTable({ partners, fee }) {
       {p.full_name || "—"}
       {p.role === "admin" && (
         <span className="rounded-full bg-copper/15 px-2 py-0.5 text-[10px] font-bold uppercase text-copper-dark">Admin</span>
+      )}
+      {hasProof.has(p.id) && (
+        <span
+          title="This partner uploaded a payment proof"
+          className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-800 ring-1 ring-sky-200"
+        >
+          <Receipt className="h-3 w-3" />
+          Proof uploaded
+        </span>
       )}
     </a>
   );

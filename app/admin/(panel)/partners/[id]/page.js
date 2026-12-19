@@ -18,6 +18,7 @@ import {
   Mail,
   MapPin,
   Phone,
+  Receipt,
   ShieldCheck,
   UserCheck,
   UserPlus,
@@ -28,6 +29,10 @@ import {
 import Reveal from "@/components/Reveal";
 import AadhaarReveal from "@/components/admin/AadhaarReveal";
 import BankReveal from "@/components/admin/BankReveal";
+import ReceiptList from "@/components/ReceiptList";
+import { getAadhaarDoc } from "@/lib/aadhaarDoc";
+import { getPaymentProofs } from "@/lib/paymentProof";
+import { getReceipts } from "@/lib/receipts";
 import PartnerControls from "@/components/admin/PartnerControls";
 import TeamTree from "@/components/dashboard/TeamTree";
 import { getDownline } from "@/lib/profile";
@@ -217,6 +222,11 @@ export default async function PartnerPage({ params }) {
   const treeNodes = downline.map((n) => ({ ...n, ...teamStats[n.id] }));
   const mine = p.activated_at ? await getPartnerCommission(p.id) : null;
   const pay = await getPayment();
+  const [aadhaarDoc, proofs, receipts] = await Promise.all([
+    getAadhaarDoc(p.id),
+    getPaymentProofs(p.id),
+    getReceipts(p.id, { name: p.full_name || p.email, code: p.referral_code, phone: p.phone, email: p.email }),
+  ]);
   const feeText = pay.amountText;
   const paidText = formatRupees(p.activation_amount ?? pay.amount);
   const name = p.full_name || p.email;
@@ -500,6 +510,21 @@ export default async function PartnerPage({ params }) {
             <Row icon={IdCard} label="Aadhaar number">
               {p.aadhaar_last4 ? <AadhaarReveal id={p.id} last4={p.aadhaar_last4} /> : ""}
             </Row>
+            <Row icon={IdCard} label="Aadhaar card copy">
+              {aadhaarDoc ? (
+                <a
+                  href={`/api/aadhaar-card/${p.id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-xl bg-white px-3.5 py-2 text-sm font-semibold text-copper shadow-sm ring-1 ring-black/10 transition hover:ring-copper"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  View uploaded card
+                </a>
+              ) : (
+                ""
+              )}
+            </Row>
             <Row icon={Mail} label="Email">
               {p.email}
             </Row>
@@ -576,6 +601,25 @@ export default async function PartnerPage({ params }) {
             <Row icon={ShieldCheck} label="Payment note">
               {paid ? p.activation_note : ""}
             </Row>
+            <Row icon={Receipt} label="Payment proof">
+              {proofs.length > 0 && (
+                <span className="flex flex-wrap gap-2">
+                  {proofs.map((f, i) => (
+                    <a
+                      key={f.name}
+                      href={`/api/payment-proof/${p.id}/${f.name}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-sm font-semibold text-copper shadow-sm ring-1 ring-black/10 transition hover:ring-copper"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      Proof {i + 1}
+                      {f.createdAt ? ` · ${shortDay(f.createdAt)}` : ""}
+                    </a>
+                  ))}
+                </span>
+              )}
+            </Row>
             <Row icon={ShieldCheck} label="Account">
               {p.is_active ? "Switched on" : "Switched off (cannot log in)"}
             </Row>
@@ -586,6 +630,11 @@ export default async function PartnerPage({ params }) {
               {lastSignInAt ? dayTime(lastSignInAt) : "Never logged in"}
             </Row>
           </Section>
+
+          <section className={`${card} min-w-0`}>
+            <SectionHeader icon={Receipt} title="Payment receipts" note="Every payment received from this partner. Download as PDF to send it." />
+            <ReceiptList receipts={receipts} />
+          </section>
 
           <Section icon={Gift} title="Referral" note="Code, who referred them and their team.">
             <Row icon={Gift} label="Referral code">
